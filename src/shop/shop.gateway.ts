@@ -258,6 +258,7 @@ export class ShopGateway
       | 'consumeBatch'
       | 'rewardClaim'
       | 'releaseClaim'
+      | 'itemGiftClaim'
       | 'useApplied'
       | 'useCancel'
       | 'priceSet'
@@ -344,6 +345,12 @@ export class ShopGateway
     @MessageBody() payload: any,
   ) {
     return this.run(socket, 'releaseClaim', payload);
+  }
+  @SubscribeMessage('shop:item-gift-claim') itemGiftClaim(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() payload: any,
+  ) {
+    return this.run(socket, 'itemGiftClaim', payload);
   }
   @SubscribeMessage('shop:purchase') purchase(
     @ConnectedSocket() socket: Socket,

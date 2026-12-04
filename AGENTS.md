@@ -1,5 +1,17 @@
 # Contexto de la trilogia Pokemon
 
+Etapa vigente2026-12-04 React2.27/Nest: shop:item-gift-claimplayer{requestId,
+clientId,epoch,turn}, capitemSquareRewardsVersion1. Table0..19 unobjeto/unpor
+turno, ledgeroptionalitemSquareRewards/account+epoch+turncanónicoprimero
+entredevices/requestID/replayinclusobusy. randomInt0..20exclusive/persiste
+fechaISOunaantesCAS+stock/rev/receipt. Staleepochqty0/futuronoledger. Sync30+
+exactpairedEpochTurn; RPCexactoldfuera30. Ready/freshauth/nopending/batalla
+paraNEW, oldprotocolhash/recibos/admingift intactos. 341Shop y31endpointfecha/
+build PASS. Frontend53puro57wallet12Party7cuentas/TS/build/audit184 PASS;
+ChromeGift6+ShopCOMPLETO PASS exit0/sinJSerrors/cleanup. VerPunto/presenceACK.
+Nest→React2.27 sinvars/MySQL/seed/
+reset/borrados/commit/push/deploy; producción no verificada.
+
 Etapa vigente2026-11-25 React2.24/Nest: SHOPexp-share2000pasivo11.ºitem fuera
 USABLE/CONSUMABLE; compra/gift/edit0preciosgenéricos. Nuevo createexpShareVersion1
 hashoptin/legacyidéntico; freezeexpShareeligibleSideshumanstock>0últimosnapshot,

@@ -33,6 +33,42 @@ describe('Mongo wallet atomic replacement (real Mongoose, fake driver)', () => {
     repository = new MongoShopRepository(fixture.model);
   });
   afterEach(() => fixture.dispose());
+  it('persists item-square receipts and stock atomically while leaving older wallets without a ledger', async () => {
+    await repository.insert(wallet());
+    const before = await repository.get(2);
+    expect(before).not.toHaveProperty('itemSquareRewards');
+    const after = {
+      ...before,
+      items: { 'great-ball': 1 },
+      revision: 1,
+      storageRevision: 1,
+      itemSquareRewards: [
+        {
+          rewardId: 'item-square:0:1',
+          userId: 2,
+          clientId: 'client',
+          requestId: 'gift',
+          epoch: 0,
+          turn: 1,
+          roll: 10,
+          itemId: 'great-ball' as const,
+          quantity: 1 as const,
+          walletRevision: 1,
+          status: 'granted' as const,
+          requestHash: 'gift-hash',
+        },
+      ],
+    };
+    expect(await repository.compareAndSwap(after, 0)).toBe(true);
+    expect(await repository.get(2)).toMatchObject(after);
+    expect(
+      await repository.compareAndSwap(
+        { ...after, items: { 'great-ball': 2 } },
+        0,
+      ),
+    ).toBe(false);
+    expect((await repository.get(2)).items).toEqual({ 'great-ball': 1 });
+  });
   it('preserves reward generation and terminal receipts atomically without backfilling legacy documents', async () => {
     const row = wallet();
     await repository.insert(row);

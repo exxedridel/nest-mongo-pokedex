@@ -5,6 +5,20 @@ comunica las instancias React por Socket.IO. `/mensajes-prueba` permite elegir
 cualquier otro usuario registrado y conversar en privado. No hay una lista fija
 de dos correos. Las batallas y la Tienda usan los namespaces descritos abajo.
 
+## Casilla de regalo (React 2.27)
+
+El jugador confirma manualmente una casilla y reclama un objeto por turno
+mediante `shop:item-gift-claim`. Nest realiza la tirada0–19, elige el objeto y
+guarda incremento de stock y recibo juntos; cuenta+epoch+turn identifican una
+única entrega, incluso entre navegadores. No gasta dinero ni modifica los
+protocolos de regalos del administrador. Las solicitudes antiguas al reset no
+entregan objetos y los reintentos recuperan el resultado original.
+
+Capacidad `itemSquareRewardsVersion:1`, ledger opcional `itemSquareRewards` y
+consulta exacta del recibo, además de los30últimos. La casilla y los turnos
+siguen siendo registros manuales locales. Desplegar Nest antes de React2.27,
+sin MySQL, variables, seed ni reset. Ver [ITEM_GIFTS_PROTOCOL.md](../ITEM_GIFTS_PROTOCOL.md).
+
 ## Exp. Share (React 2.24)
 
 Nuevo objeto `exp-share` por2000 PD iniciales, comprable y regalable, con precio

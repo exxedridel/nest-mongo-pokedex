@@ -123,6 +123,41 @@ export type ConsumptionResult = ConsumptionOperation & {
   walletRevision: number;
 };
 export type StoredConsumption = ConsumptionResult & { requestHash: string };
+export const ITEM_SQUARE_ITEM_IDS = [
+  'poke-ball',
+  'great-ball',
+  'ultra-ball',
+  'max-ether',
+  'max-elixir',
+  'full-restore',
+] as const;
+export type ItemSquareItemId = (typeof ITEM_SQUARE_ITEM_IDS)[number];
+export type ItemSquareReward = {
+  rewardId: string;
+  userId: number;
+  clientId: string;
+  requestId: string;
+  epoch: number;
+  turn: number;
+  occurredAt?: string;
+  roll?: number;
+  itemId?: ItemSquareItemId;
+  quantity: 0 | 1;
+  walletRevision: number;
+  status: 'granted' | 'rejected';
+  reason?: 'STALE_GAME';
+};
+export type StoredItemSquareReward = ItemSquareReward & { requestHash: string };
+export function itemSquareItem(roll: number): ItemSquareItemId {
+  if (!Number.isSafeInteger(roll) || roll < 0 || roll > 19)
+    fail('INVALID_INPUT', 'La tirada de regalo no es válida.');
+  if (roll <= 6) return 'poke-ball';
+  if (roll <= 10) return 'great-ball';
+  if (roll <= 13) return 'ultra-ball';
+  if (roll <= 15) return 'max-ether';
+  if (roll <= 17) return 'max-elixir';
+  return 'full-restore';
+}
 export type Wallet = {
   userId: number;
   balance: number;
@@ -201,6 +236,7 @@ export type WalletRecord = Omit<Wallet, 'consumptionAck'> & {
     moveId?: number;
   }[];
   rewards?: StoredCombatReward[];
+  itemSquareRewards?: StoredItemSquareReward[];
 };
 export type ShopActor = Actor & {
   ready: boolean;
@@ -230,6 +266,10 @@ export type ShopPlayer = {
   pendingConsumption?: boolean;
 };
 export type ShopState = {
+  /** One manual item-square confirmation per account/game/registered turn. */
+  itemSquareRewardsVersion?: 1;
+  itemSquareReward?: ItemSquareReward;
+  itemSquareRewards?: ItemSquareReward[];
   /** Credits one durable player-side release without uploading its Party. */
   releaseRewardsVersion?: 1 | 2;
   /** Capability advertisement only; never stored in wallets or catalogues. */

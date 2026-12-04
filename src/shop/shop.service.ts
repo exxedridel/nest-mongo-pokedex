@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { AuthIdentityService } from '../messages/auth-identity.service';
 import { PlayerActivityService } from '../messages/player-activity.service';
 import { Actor } from '../pvp/pvp.types';
@@ -30,6 +30,8 @@ import {
   fail,
   GameReset,
   ItemUse,
+  ItemSquareReward,
+  itemSquareItem,
   Purchase,
   purchaseView,
   resetView,
@@ -381,16 +383,49 @@ export class ShopService implements OnModuleInit {
       'adjustmentRequestId',
       'centerRequestId',
       'purchaseRequestId',
+      'itemSquareTurn',
+      'itemSquareEpoch',
     ]);
     if (payload.adjustmentRequestId !== undefined)
       id(payload.adjustmentRequestId);
     if (payload.centerRequestId !== undefined) id(payload.centerRequestId);
     if (payload.purchaseRequestId !== undefined) id(payload.purchaseRequestId);
+    if (
+      (payload.itemSquareTurn === undefined) !==
+      (payload.itemSquareEpoch === undefined)
+    )
+      fail('INVALID_INPUT', 'La consulta del regalo requiere turno y partida.');
+    if (payload.itemSquareTurn !== undefined) {
+      integer(payload.itemSquareTurn, 1);
+      integer(payload.itemSquareEpoch);
+    }
     this.self(actor);
     const catalog = await this.catalog.snapshot();
     if (actor.user.role === 'player') {
       const row = await this.ensureWallet(actor.user.id);
       return {
+        itemSquareRewardsVersion: 1,
+        itemSquareRewards: (row.itemSquareRewards ?? [])
+          .slice(-30)
+          .map(({ requestHash: _, ...receipt }) => receipt),
+        ...(payload.itemSquareTurn !== undefined &&
+        row.itemSquareRewards?.some(
+          (entry) =>
+            entry.epoch === payload.itemSquareEpoch &&
+            entry.turn === payload.itemSquareTurn,
+        )
+          ? {
+              itemSquareReward: (() => {
+                const { requestHash: _, ...receipt } =
+                  row.itemSquareRewards.find(
+                    (entry) =>
+                      entry.epoch === payload.itemSquareEpoch &&
+                      entry.turn === payload.itemSquareTurn,
+                  );
+                return receipt;
+              })(),
+            }
+          : {}),
         releaseRewardsVersion: 2,
         resetStarterItemsVersion: 1,
         catalog,
@@ -558,6 +593,7 @@ export class ShopService implements OnModuleInit {
       ? centerHeals.find((entry) => entry.requestId === payload.centerRequestId)
       : undefined;
     return {
+      itemSquareRewardsVersion: 1,
       releaseRewardsVersion: 2,
       resetStarterItemsVersion: 1,
       catalog,
@@ -2514,6 +2550,159 @@ export class ShopService implements OnModuleInit {
       },
     );
     return { ...(await this.sync(actor)), rewards };
+  }
+
+  /** The player manually confirms the board square. React retains its own turn
+   * counter; only the account/game/declared turn's first gift is authoritative. */
+  async itemGiftClaim(actor: Actor, payload: any): Promise<ShopState> {
+    object(payload, ['requestId', 'clientId', 'epoch', 'turn']);
+    id(payload.requestId);
+    id(payload.clientId);
+    integer(payload.epoch);
+    integer(payload.turn, 1);
+    this.self(actor);
+    if (actor.user.role !== 'player')
+      fail(
+        'PLAYER_REQUIRED',
+        'Sólo el jugador puede recibir el regalo de su casilla.',
+      );
+    if (payload.clientId !== actor.clientId)
+      fail('OWNER_REQUIRED', 'El regalo pertenece a otro navegador.');
+    const verified = await this.auth.authenticate(actor.token);
+    if (verified.user.id !== actor.user.id || verified.user.role !== 'player')
+      fail('INVALID_PLAYER', 'La sesión ya no pertenece a un jugador vigente.');
+    const rewardId = `item-square:${payload.epoch}:${payload.turn}`;
+    const requestHash = digest([
+      'item-square-v1',
+      actor.user.id,
+      actor.clientId,
+      payload.requestId,
+      payload.epoch,
+      payload.turn,
+    ]);
+    const receipt = await this.activity.runExclusive(
+      [actor.user.id],
+      async () => {
+        let roll: number | undefined;
+        const occurredAt = new Date().toISOString();
+        for (let attempt = 0; attempt < 20; attempt++) {
+          this.self(actor);
+          const row = await this.ensureWallet(actor.user.id);
+          // A second browser or a lost reply recovers the first result, including
+          // after a later reset/battle; it never grants or rolls a second item.
+          const prior = row.itemSquareRewards?.find(
+            (entry) => entry.rewardId === rewardId,
+          );
+          if (prior) {
+            const { requestHash: _, ...result } = prior;
+            return clone(result);
+          }
+          if (
+            row.itemSquareRewards?.some(
+              (entry) =>
+                entry.clientId === actor.clientId &&
+                entry.requestId === payload.requestId &&
+                entry.requestHash !== requestHash,
+            )
+          )
+            fail(
+              'REQUEST_CONFLICT',
+              'Esta confirmación ya corresponde a otro turno.',
+            );
+          if ((row.itemSquareRewards?.length ?? 0) >= 8192)
+            fail(
+              'ITEM_GIFT_HISTORY_FULL',
+              'El historial de regalos requiere mantenimiento.',
+            );
+          const currentEpoch = row.rewardEpoch ?? 0;
+          if (payload.epoch > currentEpoch)
+            fail(
+              'FUTURE_GAME',
+              'La partida del regalo todavía no existe. Actualiza la conexión.',
+            );
+          const stale = payload.epoch < currentEpoch;
+          const previous = row.storageRevision;
+          let result: ItemSquareReward;
+          if (stale) {
+            result = {
+              rewardId,
+              userId: actor.user.id,
+              clientId: actor.clientId,
+              requestId: payload.requestId,
+              epoch: payload.epoch,
+              turn: payload.turn,
+              occurredAt,
+              quantity: 0,
+              walletRevision: row.revision,
+              status: 'rejected',
+              reason: 'STALE_GAME',
+            };
+          } else {
+            await this.activity.assertAvailable([actor.user.id]);
+            const connected = this.actors.get(actor.socketId);
+            if (
+              !connected ||
+              connected.clientId !== actor.clientId ||
+              !connected.ready
+            )
+              fail(
+                'PLAYER_NOT_READY',
+                'Espera a que tu partida esté conectada y sincronizada.',
+              );
+            if (
+              [...this.actors.values()].some(
+                (entry) => entry.user.id === actor.user.id && entry.localBattle,
+              )
+            )
+              fail(
+                'PLAYER_IN_BATTLE',
+                'Termina el combate antes de recibir un regalo.',
+              );
+            if (connected.pendingConsumption)
+              fail(
+                'PLAYER_BUSY',
+                'Espera a que se guarden los objetos utilizados.',
+              );
+            roll ??= randomInt(0, 20);
+            const itemId = itemSquareItem(roll);
+            if (
+              !Number.isSafeInteger((row.items[itemId] ?? 0) + 1) ||
+              !Number.isSafeInteger(row.revision + 1)
+            )
+              fail(
+                'ITEM_LIMIT',
+                'La cantidad de objetos o la revisión supera el límite permitido.',
+              );
+            row.items[itemId] = (row.items[itemId] ?? 0) + 1;
+            row.revision++;
+            result = {
+              rewardId,
+              userId: actor.user.id,
+              clientId: actor.clientId,
+              requestId: payload.requestId,
+              epoch: payload.epoch,
+              turn: payload.turn,
+              occurredAt,
+              roll,
+              itemId,
+              quantity: 1,
+              walletRevision: row.revision,
+              status: 'granted',
+            };
+          }
+          (row.itemSquareRewards ??= []).push({ ...result, requestHash });
+          row.storageRevision++;
+          if (!(await this.repository.compareAndSwap(row, previous))) continue;
+          this.activity.changed();
+          return clone(result);
+        }
+        fail(
+          'WALLET_CONFLICT',
+          'El regalo sigue pendiente. Reintenta la misma confirmación.',
+        );
+      },
+    );
+    return { ...(await this.sync(actor)), itemSquareReward: receipt };
   }
 
   async consumeBatch(actor: Actor, payload: any): Promise<ShopState> {
