@@ -132,6 +132,7 @@ function stats(value: any, base: boolean) {
 function capture(value: any) {
   object(value, [
     'captureId',
+    'gender',
     'origin',
     'moves',
     'initialMovesChosen',
@@ -142,6 +143,8 @@ function capture(value: any) {
     'trainerStatusContext',
   ]);
   id(value.captureId);
+  if (value.gender !== undefined && !['M', 'F', 'N'].includes(value.gender))
+    fail('INVALID_SNAPSHOT', 'Sexo del Pokémon no válido.');
   object(value.pokemon, [
     'id',
     'name',

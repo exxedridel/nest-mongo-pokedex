@@ -1725,6 +1725,26 @@ describe('Durable PvP service, repository and private projection', () => {
       ),
     ).rejects.toMatchObject({ code: 'OWNER_REQUIRED' });
   });
+  it('accepts optional persistent gender without normalizing old snapshots and rejects invalid values', async () => {
+    const battle = await service.create(actors[1], createPayload());
+    const original = snapshot(battle, 2, actors[2].clientId);
+    const originalBytes = JSON.stringify(original);
+    expect(validateSnapshot(original)).toEqual(original);
+    expect(JSON.stringify(original)).toBe(originalBytes);
+    expect(original.pokemons[0].gender).toBeUndefined();
+    for (const gender of ['M', 'F', 'N'] as const) {
+      const next = clone(original);
+      next.pokemons[0].gender = gender;
+      next.baseHash = digest(next.pokemons);
+      expect(validateSnapshot(next)).toEqual(next);
+    }
+    for (const gender of ['', 'X', 'male', null, 1]) {
+      const next = clone(original);
+      (next.pokemons[0] as any).gender = gender;
+      next.baseHash = digest(next.pokemons);
+      expect(() => validateSnapshot(next)).toThrow('Sexo');
+    }
+  });
   it('uses UTF-16 key ordering and JSON undefined semantics for hashes and request keys', () => {
     expect(
       stableJson({ '\ufffd': 1, '😀': 2, a: undefined, Z: [undefined, 4] }),

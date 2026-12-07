@@ -18,6 +18,7 @@ export type Choice =
   | { kind: 'wait' | 'cancel' | 'forfeit' };
 export type Capture = {
   captureId: string;
+  gender?: 'M' | 'F' | 'N';
   pokemon: Record<string, any>;
   statuses?: string[];
   statusTurns?: Record<string, number>;

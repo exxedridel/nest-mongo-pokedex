@@ -1,5 +1,12 @@
 # Contexto de la trilogia Pokemon
 
+Etapa vigente2026-12-07 React2.28 TERMINADA LOCAL: PvPCapture.genderoptionalM/F/N aceptado,
+oldsinfieldconservaexact/hash, noeconomía/motor/turns enNest. 102PvP PASS y
+341Shop/build PASS; ChromeCuration(gender/HP375/captura/snapshotsJcJ/reload/resultados)
+yShopCOMPLETO PASS exit0/sinJSerrors/cleanup. Front47curación120combat61wallet/
+TS/build/audit188 PASS. VerPunto. Nestantes
+React2.28, sinMySQL/env/seed/reset/borrados/commit/push/deploy/prodverificada.
+
 Etapa vigente2026-12-04 React2.27/Nest: shop:item-gift-claimplayer{requestId,
 clientId,epoch,turn}, capitemSquareRewardsVersion1. Table0..19 unobjeto/unpor
 turno, ledgeroptionalitemSquareRewards/account+epoch+turncanónicoprimero
